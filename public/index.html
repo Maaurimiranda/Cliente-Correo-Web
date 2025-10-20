@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📧 Cliente de Correo Web</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="container">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="logo">📧 Correo Web</div>
+      
+      <!-- Información de Cuenta -->
+      <div id="accountInfo" class="account-info hidden">
+        <div class="account-email" id="accountEmail"></div>
+        <button id="logoutBtn" class="btn-logout">Cerrar Sesión</button>
+      </div>
+
+      <!-- Formulario de Autenticación -->
+      <div id="authForm" class="auth-form">
+        <h2>Conectar Correo</h2>
+        <select id="provider" class="form-control">
+          <option value="">Selecciona proveedor</option>
+          <option value="gmail">Gmail</option>
+          <option value="outlook">Outlook</option>
+          <option value="yahoo">Yahoo</option>
+        </select>
+        <input type="email" id="email" placeholder="Tu correo" class="form-control">
+        <input type="password" id="password" placeholder="Contraseña" class="form-control">
+        <button id="connectBtn" class="btn-primary">Conectar</button>
+        <div id="authError" class="error hidden"></div>
+      </div>
+
+      <!-- Menú de Navegación -->
+      <div id="menu" class="menu hidden">
+        <button class="menu-btn active" data-view="inbox">📥 Bandeja</button>
+        <button class="menu-btn" data-view="compose">✍️ Redactar</button>
+        <button class="menu-btn" data-view="search">🔍 Buscar</button>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main">
+      
+      <!-- Vista: Bandeja de Entrada -->
+      <div id="inboxView" class="view active">
+        <h2>Bandeja de Entrada</h2>
+        <div id="emailsList" class="emails-list"></div>
+      </div>
+
+      <!-- Vista: Redactar Correo -->
+      <div id="composeView" class="view">
+        <h2>Redactar Correo</h2>
+        <form id="composeForm" class="compose-form">
+          <input type="email" id="composeTo" placeholder="Para:" class="form-control" required>
+          <input type="text" id="composeSubject" placeholder="Asunto:" class="form-control" required>
+          <textarea id="composeBody" placeholder="Mensaje..." class="form-control" required></textarea>
+          <button type="submit" class="btn-primary">Enviar</button>
+        </form>
+        <div id="sendError" class="error hidden"></div>
+      </div>
+
+      <!-- Vista: Buscar -->
+      <div id="searchView" class="view">
+        <h2>Buscar Correos</h2>
+        <form id="searchForm" class="search-form">
+          <input type="text" id="searchQuery" placeholder="Buscar..." class="form-control" required>
+          <select id="searchType" class="form-control">
+            <option value="all">En todo</option>
+            <option value="subject">Asunto</option>
+            <option value="from">De</option>
+            <option value="to">Para</option>
+            <option value="body">Cuerpo</option>
+          </select>
+          <button type="submit" class="btn-primary">Buscar</button>
+        </form>
+        <div id="searchResults" class="emails-list"></div>
+      </div>
+
+      <!-- Vista: Detalle de Email -->
+      <div id="emailDetail" class="email-detail hidden">
+        <button id="backBtn" class="btn-secondary">← Volver</button>
+        <div id="emailContent"></div>
+        <div class="email-actions">
+          <button id="replyBtn" class="btn-secondary">Responder</button>
+          <button id="forwardBtn" class="btn-secondary">Reenviar</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
