@@ -104,10 +104,20 @@ body {
   font-weight: 500;
   transition: all 0.2s;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 .btn-secondary:hover {
   background: #f3f4f6;
+}
+
+.btn-secondary:active {
+  transform: scale(0.95);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btn-logout {

@@ -46,7 +46,10 @@
       
       <!-- Vista: Bandeja de Entrada -->
       <div id="inboxView" class="view active">
-        <h2>Bandeja de Entrada</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <h2 style="margin: 0;">Bandeja de Entrada</h2>
+          <button onclick="loadInbox()" class="btn-secondary" style="margin: 0;">🔄 Recargar</button>
+        </div>
         <div id="emailsList" class="emails-list"></div>
       </div>
 

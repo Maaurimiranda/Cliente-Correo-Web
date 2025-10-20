@@ -1,3 +1,7 @@
+// ============================================================
+// ARCHIVO 1: server.js (RAÍZ DEL PROYECTO)
+// ============================================================
+
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -49,6 +53,28 @@ const providers = {
   }
 };
 
+// ==================== GESTIÓN DE SESIONES ====================
+const activeSessions = new Map(); // Guardar sesiones activas
+
+function createSessionKey(email) {
+  return Buffer.from(email).toString('base64');
+}
+
+function saveSession(email, password, provider) {
+  const key = createSessionKey(email);
+  activeSessions.set(key, {
+    email,
+    password,
+    provider,
+    timestamp: Date.now()
+  });
+  return key;
+}
+
+function getSession(sessionKey) {
+  return activeSessions.get(sessionKey);
+}
+
 // ==================== FUNCIONES DE CORREO ====================
 async function setupMailer(email, password, provider) {
   try {
@@ -76,8 +102,12 @@ async function setupMailer(email, password, provider) {
 
     await transporter.verify();
     mailConfig.isConnected = true;
+    
+    // Guardar sesión
+    const sessionKey = saveSession(email, password, provider);
+    
     console.log(`✅ Conectado a ${email}`);
-    return { success: true, message: 'Conectado exitosamente' };
+    return { success: true, message: 'Conectado exitosamente', sessionKey };
   } catch (err) {
     console.log(`❌ Error: ${err.message}`);
     mailConfig.isConnected = false;

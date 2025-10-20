@@ -13,6 +13,15 @@ const API = {
     return res.json();
   },
 
+  restore: async (email) => {
+    const res = await fetch('/api/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    return res.json();
+  },
+
   getEmails: async () => {
     const res = await fetch('/api/emails');
     return res.json();
@@ -67,6 +76,7 @@ const menuBtns = document.querySelectorAll('.menu-btn');
 
 let currentEmailData = [];
 let selectedEmailId = null;
+let isLoadingEmails = false;
 
 // ==================== AUTENTICACIÓN ====================
 connectBtn.addEventListener('click', async () => {
@@ -89,7 +99,16 @@ connectBtn.addEventListener('click', async () => {
     accountInfo.classList.remove('hidden');
     menu.classList.remove('hidden');
     document.getElementById('accountEmail').textContent = email;
-    loadInbox();
+    
+    // Guardar sesión en localStorage con sessionKey del servidor
+    localStorage.setItem('emailSession', JSON.stringify({
+      email,
+      password,
+      provider,
+      sessionKey: result.sessionKey
+    }));
+    
+    await loadInbox();
   } else {
     showError('authError', result.error || 'Error de conexión');
   }
@@ -99,6 +118,7 @@ connectBtn.addEventListener('click', async () => {
 });
 
 logoutBtn.addEventListener('click', () => {
+  localStorage.removeItem('emailSession');
   location.reload();
 });
 
@@ -107,6 +127,11 @@ menuBtns.forEach(btn => {
   btn.addEventListener('click', () => {
     const view = btn.dataset.view;
     
+    // Si vuelve a inbox, recargar emails
+    if (view === 'inbox') {
+      loadInbox();
+    }
+    
     // Actualizar botones
     menuBtns.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
@@ -114,6 +139,9 @@ menuBtns.forEach(btn => {
     // Actualizar vistas
     views.forEach(v => v.classList.remove('active'));
     document.getElementById(view + 'View').classList.add('active');
+    
+    // Ocultar detalle si está visible
+    document.getElementById('emailDetail').classList.add('hidden');
   });
 });
 
@@ -137,7 +165,6 @@ document.getElementById('composeForm').addEventListener('submit', async (e) => {
     
     // Volver a bandeja
     document.querySelector('[data-view="inbox"]').click();
-    loadInbox();
   } else {
     showError('sendError', result.error || 'Error al enviar');
   }
@@ -165,9 +192,10 @@ document.getElementById('searchForm').addEventListener('submit', async (e) => {
   const results = await API.search(query, type);
   
   if (Array.isArray(results)) {
+    currentEmailData = results;
     renderEmails(results, 'searchResults');
   } else {
-    showError('searchResults', results.error || 'Error en la búsqueda');
+    document.getElementById('searchResults').innerHTML = '<p style="color: #9ca3af; text-align: center; padding: 20px;">Error en la búsqueda</p>';
   }
 
   btn.disabled = false;
@@ -176,19 +204,30 @@ document.getElementById('searchForm').addEventListener('submit', async (e) => {
 
 // ==================== CARGAR BANDEJA DE ENTRADA ====================
 async function loadInbox() {
-  const emailsContainer = document.getElementById('emailsList');
-  emailsContainer.innerHTML = '<p style="color: #9ca3af; text-align: center; padding: 20px;">Cargando...</p>';
-
-  const emails = await API.getEmails();
+  if (isLoadingEmails) return;
   
-  if (Array.isArray(emails)) {
-    currentEmailData = emails;
-    renderEmails(emails, 'emailsList');
-  } else if (emails.error) {
-    showError('emailsList', emails.error);
-    emailsContainer.innerHTML = '';
+  isLoadingEmails = true;
+  const emailsContainer = document.getElementById('emailsList');
+  emailsContainer.innerHTML = '<p style="color: #9ca3af; text-align: center; padding: 20px;">Cargando correos...</p>';
+
+  try {
+    const emails = await API.getEmails();
+    
+    if (Array.isArray(emails)) {
+      currentEmailData = emails;
+      renderEmails(emails, 'emailsList');
+    } else if (emails.error) {
+      emailsContainer.innerHTML = `<p style="color: #ef4444; text-align: center; padding: 20px;">Error: ${emails.error}</p>`;
+    }
+  } catch (err) {
+    emailsContainer.innerHTML = '<p style="color: #ef4444; text-align: center; padding: 20px;">Error al cargar emails</p>';
+  } finally {
+    isLoadingEmails = false;
   }
 }
+
+// Hacer loadInbox global para que funcione desde HTML
+window.loadInbox = loadInbox;
 
 // ==================== RENDERIZAR LISTA DE EMAILS ====================
 function renderEmails(emails, containerId) {
@@ -204,11 +243,13 @@ function renderEmails(emails, containerId) {
     const dateString = date.toLocaleDateString('es-ES', { 
       year: 'numeric', 
       month: 'short', 
-      day: 'numeric'
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
     });
 
     return `
-      <div class="email-item" onclick="viewEmail(${index})" style="cursor: pointer;">
+      <div class="email-item" onclick="viewEmail(${email.id || index})" style="cursor: pointer;">
         <div class="email-from">${escapeHtml(email.from)}</div>
         <div class="email-subject">${escapeHtml(email.subject)}</div>
         <div class="email-preview">${escapeHtml(email.preview)}</div>
@@ -219,21 +260,19 @@ function renderEmails(emails, containerId) {
 }
 
 // ==================== VER EMAIL COMPLETO ====================
-function viewEmail(index) {
-  selectedEmailId = index;
+function viewEmail(emailId) {
+  selectedEmailId = emailId;
   
-  // Encontrar el email en los datos actuales
-  let email = currentEmailData[index];
+  // Buscar el email por ID
+  const email = currentEmailData.find(e => (e.id === emailId || currentEmailData.indexOf(e) === emailId));
   
   if (!email) {
     alert('Email no encontrado');
     return;
   }
 
-  // Ocultar vistas actuales
-  document.getElementById('inboxView').style.display = 'none';
-  document.getElementById('searchView').style.display = 'none';
-  document.getElementById('composeView').style.display = 'none';
+  // Ocultar todas las vistas
+  views.forEach(v => v.classList.remove('active'));
 
   // Mostrar detalle
   const detail = document.getElementById('emailDetail');
@@ -257,13 +296,13 @@ function viewEmail(index) {
 
 // ==================== VOLVER A BANDEJA ====================
 document.getElementById('backBtn').addEventListener('click', () => {
-  // Mostrar vista anterior
+  // Obtener vista activa del menú
   const activeMenuBtn = document.querySelector('.menu-btn.active');
+  
   if (activeMenuBtn) {
     const view = activeMenuBtn.dataset.view;
-    document.getElementById(view + 'View').style.display = 'block';
-  } else {
-    document.getElementById('inboxView').style.display = 'block';
+    views.forEach(v => v.classList.remove('active'));
+    document.getElementById(view + 'View').classList.add('active');
   }
 
   // Ocultar detalle
@@ -273,7 +312,7 @@ document.getElementById('backBtn').addEventListener('click', () => {
 
 // ==================== RESPONDER A EMAIL ====================
 document.getElementById('replyBtn').addEventListener('click', async () => {
-  if (selectedEmailId === null) {
+  if (selectedEmailId === null && selectedEmailId !== 0) {
     alert('Error: Email no seleccionado');
     return;
   }
@@ -303,7 +342,7 @@ document.getElementById('replyBtn').addEventListener('click', async () => {
 
 // ==================== REENVIAR EMAIL ====================
 document.getElementById('forwardBtn').addEventListener('click', async () => {
-  if (selectedEmailId === null) {
+  if (selectedEmailId === null && selectedEmailId !== 0) {
     alert('Error: Email no seleccionado');
     return;
   }
@@ -367,8 +406,51 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
+/**
+ * Restaurar sesión guardada
+ */
+async function restoreSession() {
+  const session = localStorage.getItem('emailSession');
+  
+  if (session) {
+    try {
+      const { email, password, provider } = JSON.parse(session);
+      
+      // Mostrar que está reconectando
+      const authTitle = authForm.querySelector('h2');
+      const originalText = authTitle.textContent;
+      authTitle.textContent = 'Reconectando...';
+      authTitle.style.color = '#3b82f6';
+      
+      // Intentar reconectar automáticamente
+      const result = await API.setup(email, password, provider);
+      
+      if (result.success) {
+        authForm.classList.add('hidden');
+        accountInfo.classList.remove('hidden');
+        menu.classList.remove('hidden');
+        document.getElementById('accountEmail').textContent = email;
+        await loadInbox();
+      } else {
+        // Si falla, limpiar sesión y mostrar formulario
+        localStorage.removeItem('emailSession');
+        authTitle.textContent = originalText;
+        authTitle.style.color = '';
+        showError('authError', 'Sesión expirada. Por favor, vuelve a conectarte.');
+      }
+    } catch (err) {
+      localStorage.removeItem('emailSession');
+      const authTitle = authForm.querySelector('h2');
+      authTitle.textContent = 'Conectar Correo';
+      authTitle.style.color = '';
+    }
+  }
+}
+
 // ==================== INICIALIZACIÓN ====================
-// Inicializar cuando cargue el DOM
 document.addEventListener('DOMContentLoaded', () => {
   console.log('📧 Cliente de Correo Web - Inicializado');
+  
+  // Intentar restaurar sesión al cargar
+  restoreSession();
 });
